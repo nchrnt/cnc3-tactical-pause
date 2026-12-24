@@ -10,6 +10,5 @@ try {
     & ./dist/config-test.exe
     if ($LASTEXITCODE -ne 0) { throw 'INI tests failed' }
     Copy-Item fps_patch.ini.example dist/fps_patch.ini
-    Compress-Archive -Path dist/dinput8.dll,dist/fps_patch.ini,README.md,CREDITS.md,LICENSE -DestinationPath dist/TW-Tactical-Pause-Windows.zip -Force
+    Compress-Archive -Path dist/dinput8.dll,dist/fps_patch.ini,README.md,CREDITS.md,LICENSE -DestinationPath dist/CNC3-Tactical-Pause-Windows.zip -Force
 } finally { Pop-Location }
-
