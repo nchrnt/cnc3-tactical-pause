@@ -14,20 +14,24 @@ static const GameLayout *g_game;
 static const Config *g_config;
 static BOOL g_installed;
 #include <string.h>
-static BOOL pause_session, space_down;
+static BOOL pause_session, pause_key_down;
 static u8 *pause_owner;
 #include "badge.h"
 void tactical_start(void) {
     pause_owner = NULL;
-    space_down = GetAsyncKeyState(VK_SPACE) < 0;
+    pause_key_down = GetAsyncKeyState(g_config ? g_config->pause_key : VK_SPACE) < 0;
     pause_session = TRUE;
 }
 static void tactical_input(void) {
-    if (!pause_session || !g_game) return;
-    BOOL down = GetAsyncKeyState(VK_SPACE) < 0;
-    BOOL pressed = down && !space_down;
-    space_down = down;
+    if (!pause_session || !g_game || !g_config) return;
+    BOOL down = GetAsyncKeyState(g_config ? g_config->pause_key : VK_SPACE) < 0;
+    BOOL pressed = down && !pause_key_down;
+    pause_key_down = down;
     if (!pressed) return;
+    unsigned mods = (GetAsyncKeyState(VK_CONTROL)<0 ? MOD_CONTROL : 0) |
+                    (GetAsyncKeyState(VK_SHIFT)<0 ? MOD_SHIFT : 0) |
+                    (GetAsyncKeyState(VK_MENU)<0 ? MOD_ALT : 0);
+    if (mods != g_config->pause_mods) return;
     DWORD pid = 0;
     GetWindowThreadProcessId(GetForegroundWindow(), &pid);
     if (pid != GetCurrentProcessId()) return;
@@ -41,11 +45,11 @@ static void tactical_input(void) {
     if (pause_owner && *flag==1) {
         *flag=0;
         pause_owner=NULL;
-        log_line("Space: tactical pause off");
+        log_line("Keyboard: tactical pause off");
     } else if (*flag==0 && flag[5]==1) {
         *flag=1;
         pause_owner=obj;
-        log_line("Space: tactical pause on");
+        log_line("Keyboard: tactical pause on");
     }
 }
 /* Process-lifetime storage used as replacement targets for absolute operands. */
@@ -1045,5 +1049,6 @@ void game_patches_reset_state(void) {
         apply_live_camera_settings();
     }
 }
+
 
 

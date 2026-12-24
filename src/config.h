@@ -9,9 +9,12 @@ typedef struct Config {
     BOOL valid;
     u32 target_fps;
     BOOL logging;
+    int pause_key;
+    unsigned pause_mods;
 } Config;
 
 void config_set_defaults(Config *config);
 BOOL config_load(Config *config, const wchar_t *path);
 
 #endif
+

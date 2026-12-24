@@ -8,3 +8,7 @@ target_fps=90
 
 ; Write fps_patch.log next to the DLL.
 logging=1
+
+[tactical_pause]
+; Examples: SPACE, P, F6, TAB, BACKSPACE, CTRL+SPACE
+pause_key=SPACE

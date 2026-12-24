@@ -6,7 +6,7 @@
 
 ## Changes in this distribution
 
-This project adds the Steam 1.10 tactical pause toggle, session handling and the PAUSED overlay. The Windows packaging and CI workflow have been adapted for this distribution.
+This project adds the Steam 1.10 configurable tactical pause toggle, session handling and the PAUSED overlay. The Windows packaging and CI workflow have been adapted for this distribution.
 
 ## Research and related projects
 
@@ -18,3 +18,4 @@ These projects were referenced during exploration. Their code is not bundled.
 - [MetaIdea / SageMetaTool](https://github.com/MetaIdea/SageMetaTool) is a related SAGE engine project.
 
 The Windows package was built with [LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw). No affiliation with or endorsement by these projects or Electronic Arts is implied.
+
