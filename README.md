@@ -2,6 +2,13 @@
 
 Windows Steam editions only. Offline single-player only.
 
+## [⬇ Download the Windows ZIP (v0.2.0)](https://github.com/rocket-115/cnc3-tactical-pause/releases/download/v0.2.0/TW-Tactical-Pause-v0.2.0-Windows.zip)
+
+**Steam Tiberium Wars 1.10 · Offline single-player**  
+The ZIP includes the ready-to-use mod. GitHub’s green **Code → Download ZIP** button downloads the source code.
+
+[Installation instructions](#install) · [All releases](https://github.com/rocket-115/cnc3-tactical-pause/releases)
+
 Plan orders while the battlefield is frozen. Press **Space** (default) again to resume. A small, translucent **PAUSED** label appears at the top center. The same DLL includes the [CNCStuff FPS patch](https://github.com/CNCStuff/cnc3_fps_patch), configured for 90 FPS with a 15 Hz simulation.
 
 **Supported builds: Tiberium Wars 1.10 and Kane's Wrath 1.3**
