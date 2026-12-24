@@ -4,11 +4,11 @@ Windows Steam editions only. Offline single-player only.
 
 Plan orders while the battlefield is frozen. Press **Space** (default) again to resume. A small, translucent **PAUSED** label appears at the top center. The same DLL includes the [CNCStuff FPS patch](https://github.com/CNCStuff/cnc3_fps_patch), configured for 90 FPS with a 15 Hz simulation.
 
-**Windows | Steam Tiberium Wars 1.10 | Offline single-player only**
+**Supported builds: Tiberium Wars 1.10 and Kane's Wrath 1.3**
 
 ## Install
 
-1. Close the game and any standalone tactical pause helper. Download the Windows build from Releases if available, or download the artifact from a successful GitHub Actions build. The source ZIP requires compilation.
+1. Close the game and any standalone tactical pause helper. Use the preview ZIP. The public v0.2.0 release supports Tiberium Wars only.
 2. In Steam, right-click your game and choose Manage > Browse local files. For Tiberium Wars open `RetailExe\1.10` (cnc3game.dat). For Kane's Wrath open `RetailExe\1.3` (cnc3ep1.dat).
 3. Back up any existing `dinput8.dll` and `fps_patch.ini` outside the game directory. Other mods using this DLL name cannot be installed alongside this build.
 4. Extract **dinput8.dll** and **fps_patch.ini** beside the matching .dat file. Launch through Steam as usual.
