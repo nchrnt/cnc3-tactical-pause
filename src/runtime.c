@@ -54,6 +54,7 @@ static BOOL CALLBACK initialize_runtime_files_once(
     log_line(runtime->game.target_name != NULL
                  ? runtime->game.target_name
                  : "unresolved executable");
+    log_line(runtime->game.pause_root_rva ? "Tactical pause available" : "Tactical pause unavailable on this build");
     log_hex32("PE timestamp=", runtime->game.pe_timestamp);
     log_hex32("PE image size=", runtime->game.pe_size_of_image);
     log_line(ini_found ? "Configuration: fps_patch.ini loaded"
@@ -259,4 +260,3 @@ int start_session_tail_hook(void) {
     apply_from_game_hook(&g_runtime, "GameEngine_StartGameSession tail");
     return result;
 }
-

@@ -1,4 +1,6 @@
-# Tiberium Wars Tactical Pause
+# Tactical Pause | Tiberium Wars and Kane's Wrath (preview)
+
+Windows Steam editions only. Offline single-player only.
 
 Plan orders while the battlefield is frozen. Press **Space** (default) again to resume. A small, translucent **PAUSED** label appears at the top center. The same DLL includes the [CNCStuff FPS patch](https://github.com/CNCStuff/cnc3_fps_patch), configured for 90 FPS with a 15 Hz simulation.
 
@@ -7,19 +9,19 @@ Plan orders while the battlefield is frozen. Press **Space** (default) again to 
 ## Install
 
 1. Close the game and any standalone tactical pause helper. Download the Windows build from Releases if available, or download the artifact from a successful GitHub Actions build. The source ZIP requires compilation.
-2. In Steam, right-click Command & Conquer 3 Tiberium Wars and choose Manage > Browse local files. Open `RetailExe\1.10` and locate `cnc3game.dat`.
+2. In Steam, right-click your game and choose Manage > Browse local files. For Tiberium Wars open `RetailExe\1.10` (cnc3game.dat). For Kane's Wrath open `RetailExe\1.3` (cnc3ep1.dat).
 3. Back up any existing `dinput8.dll` and `fps_patch.ini` outside the game directory. Other mods using this DLL name cannot be installed alongside this build.
-4. Extract **dinput8.dll** and **fps_patch.ini** next to **cnc3game.dat**. Launch through Steam as usual.
+4. Extract **dinput8.dll** and **fps_patch.ini** beside the matching .dat file. Launch through Steam as usual.
 
 ## Play
 
 Start a skirmish. Press Space, select units, give orders, then press Space again to execute them. The game may also respond to its original binding for the chosen key. The mod polls the configured key while the game is focused, including during some menus or text entry. Resume before saving or leaving a mission.
 
-The integrated toggle has been observed in game. The label passed a simulated window test. Exclusive fullscreen may hide it, so try windowed mode. Campaign scripts and cutscenes have not been verified. Avoid multiplayer, where this mod may cause desyncs. There is no automatic multiplayer lockout.
+The integrated toggle has been observed in Tiberium Wars. Kane's Wrath has passed simulated tests only. The label passed a simulated window test. Exclusive fullscreen may hide it, so try windowed mode. Campaign scripts and cutscenes have not been verified. Avoid multiplayer, where this mod may cause desyncs. There is no automatic multiplayer lockout.
 
 ## Change the pause key
 
-Close the game. Edit the existing setting in `fps_patch.ini` next to `cnc3game.dat`. If upgrading from v0.1.0, replace the DLL and append this section to your existing INI.
+Close the game. Edit the existing setting in `fps_patch.ini` beside the matching .dat file. If upgrading from v0.1.0, replace the DLL and append this section to your existing INI.
 
 ```ini
 [tactical_pause]
@@ -48,9 +50,9 @@ The script creates a distributable archive in `dist`. GitHub Actions builds a Wi
 
 ## Compatibility and development
 
-The pause logic targets the original Steam 1.10 executable with SHA-256
+The Tiberium Wars pause logic targets the original Steam 1.10 executable with SHA-256
 `AF568A89B6D0D4F69EC690CF1D443539CB15AFE197B96AC3FC5BF0EC0A56D141`.
-It checks the image base and pause command bytes at runtime. Other editions and Kane's Wrath are unsupported. The FPS patch has its own layout checks.
+The mod checks the image size, timestamp, pause command and logic check at runtime. Steam Kane's Wrath 1.3 is experimental (SHA-256 1716C954AB80CF05752F4A4A467D34313A95A55A408718270F96382E330572F3). Other builds are unsupported. The FPS patch has its own layout checks.
 
 The session hook in `src/runtime.c` arms hotkey detection in `src/game_patches.c`. The mod uses the engine's logic pause flag and leaves order handling to the game. The click-through label lives in `src/badge.h`. See `docs/implementation.md` for upstream timing details.
 
@@ -59,4 +61,3 @@ The session hook in `src/runtime.c` arms hotkey detection in `src/game_patches.c
 Based on **CNCStuff/cnc3_fps_patch**. Thanks to **sp00nznet** for Tiberium Wars recompilation research and **MetaIdea** for earlier SAGE modding work. See CREDITS.md for project links and code provenance.
 
 Distributed under the WTFPL v2 in LICENSE. This unofficial project contains no EA game files. You need your own copy of the game. Game names and trademarks belong to their respective owners.
-

@@ -35,13 +35,11 @@ static void tactical_input(void) {
     DWORD pid = 0;
     GetWindowThreadProcessId(GetForegroundWindow(), &pid);
     if (pid != GetCurrentProcessId()) return;
-    u8 *base = g_game->module;
-    if ((uintptr_t)base != 0x400000 ||
-        memcmp(base+0x148092,"\x8b\x0d\x30\x04\xbf\x00\x0f\x94\xc0\x88\x81\x85\xcb\x01\x00",15)) return;
-    u8 *obj = *(u8 **)(base+0x7f0430);
+    if (!g_game->pause_root_rva) return;
+    u8 *obj = *(u8 **)game_address(g_game, g_game->pause_root_rva);
     if (obj != pause_owner) pause_owner = NULL;
     if (!obj) return;
-    u8 *flag = obj+0x1cb85;
+    u8 *flag = obj+g_game->pause_flag_offset;
     if (pause_owner && *flag==1) {
         *flag=0;
         pause_owner=NULL;
@@ -1049,6 +1047,3 @@ void game_patches_reset_state(void) {
         apply_live_camera_settings();
     }
 }
-
-
-

@@ -24,8 +24,8 @@ static void update_badge(void){
     HWND game=GetForegroundWindow();
     DWORD pid=0; GetWindowThreadProcessId(game,&pid);
     RECT r; POINT pt={0,0};
-    if(!pause_owner || *(u8 **)(g_game->module+0x7f0430)!=pause_owner ||
-       pause_owner[0x1cb85]!=1 || pid!=GetCurrentProcessId() ||
+    if(!pause_owner || *(u8 **)(g_game->module+g_game->pause_root_rva)!=pause_owner ||
+       pause_owner[g_game->pause_flag_offset]!=1 || pid!=GetCurrentProcessId() ||
        !GetClientRect(game,&r) || r.bottom<300 || !ClientToScreen(game,&pt)){
         if(badge) DestroyWindow(badge);
         return;

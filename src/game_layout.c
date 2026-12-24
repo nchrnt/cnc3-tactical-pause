@@ -1,3 +1,4 @@
+#include "pause_layout.h"
 #include "game_layout.h"
 
 #define PATTERN_ANY 0x100u
@@ -892,6 +893,7 @@ GameResolveResult resolve_game_layout(GameLayout *out_game, u8 *module) {
         return GAME_UNSUPPORTED_BUILD;
     }
 
+    resolve_pause_layout(&game);
     *out_game = game;
     return GAME_RESOLVED;
 }

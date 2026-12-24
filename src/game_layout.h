@@ -115,6 +115,8 @@ typedef struct PacingLayout {
 typedef struct GameLayout {
     u8 *module;
     const char *target_name;
+    u32 pause_root_rva;
+    u32 pause_flag_offset;
     u32 pe_timestamp;
     u32 pe_entry_rva;
     u32 pe_size_of_image;
