@@ -27,7 +27,6 @@ For both games, repeat the installation in each folder. Each game has its own se
 
 ## Known issues
 
-- **Kane's Wrath** crashed once when switching graphics to Ultra. The cause is unconfirmed. Pause and the FPS patch worked in a live test.
 - Exclusive fullscreen may hide the label. Try windowed mode.
 - The game may also respond to the original key binding. The hotkey may activate in menus or text fields. Resume before saving or leaving a mission.
 - Campaign scripts and cutscenes have not been fully tested. Avoid multiplayer because the mod may cause desyncs. There is no automatic multiplayer lockout.
