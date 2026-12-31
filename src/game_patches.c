@@ -282,7 +282,20 @@ static BOOL STDCALL is_client_slice_end(u32 phase) {
  * sequences used by the camera and other W3DView consumers at 60/75 FPS.
  */
 static u32 STDCALL advance_w3d_time(u32 client_frame_delta) {
-    diag_render_calls++;
+        diag_render_calls++;
+
+    /* Observe pending drawable updates during tactical pause. */
+    if (pause_owner != NULL &&
+        g_game->pe_timestamp == 0x67B6063Au &&
+        g_game->pe_size_of_image == 0x00FE1000u &&
+        (diag_render_calls % 90u) == 0u) {
+
+        u32 pending = load_u32(
+            game_address(g_game, 0x007F6434u));
+
+        log_hex32("Paused drawable queue head=", pending);
+    }
+    
     const TimingLayout *timing = &g_game->timing;
     volatile u32 *accumulated = (volatile u32 *)game_address(
         g_game, timing->w3d_accumulated_time_ms);
