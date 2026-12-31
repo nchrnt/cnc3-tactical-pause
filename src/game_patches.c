@@ -295,7 +295,7 @@ static u32 STDCALL advance_w3d_time(u32 client_frame_delta) {
 
         log_hex32("Paused drawable queue head=", pending);
     }
-    
+
     const TimingLayout *timing = &g_game->timing;
     volatile u32 *accumulated = (volatile u32 *)game_address(
         g_game, timing->w3d_accumulated_time_ms);
@@ -999,6 +999,55 @@ static void install_frame_limiter(PatchInstaller *installer) {
                 interval_expected, interval_patch, sizeof(interval_patch));
 }
 
+/* Experimental tactical pause overlay refresh — TW only. */
+
+typedef u8 (THISCALL *OverlayPositionFn)(void *drawable);
+typedef void (THISCALL *OverlayDrawFn)(void *drawable);
+
+static OverlayPositionFn original_overlay_position;
+static OverlayDrawFn original_overlay_draw;
+
+static void THISCALL tactical_overlay_draw(void *drawable) {
+    if (pause_owner != NULL && drawable != NULL) {
+        if (!original_overlay_position(drawable))
+            return;
+    }
+
+    original_overlay_draw(drawable);
+}
+
+static void install_tactical_overlay(PatchInstaller *installer) {
+    static const BranchSite site = {
+        0x00083828u,
+        0x000815C4u
+    };
+
+    u8 replacement[5] = { 0xE8, 0, 0, 0, 0 };
+
+    if (g_game->pe_timestamp != 0x67B6063Au ||
+        g_game->pe_size_of_image != 0x00FE1000u)
+        return;
+
+    original_overlay_position = (OverlayPositionFn)
+        game_address(g_game, 0x00083684u);
+
+    original_overlay_draw = (OverlayDrawFn)
+        game_address(g_game, site.target);
+
+    encode_rel32(
+        &replacement[1],
+        game_address(g_game, site.instruction + 5u),
+        tactical_overlay_draw);
+
+    patch_branch(installer,
+        "tactical pause overlay refresh",
+        &site, 0xE8,
+        replacement, sizeof(replacement));
+
+    if (installer->ok)
+        log_line("Tactical overlay refresh installed");
+}
+
 BOOL game_patches_install(const GameLayout *game, const Config *config) {
     PatchInstaller installer;
 
@@ -1026,6 +1075,7 @@ BOOL game_patches_install(const GameLayout *game, const Config *config) {
     install_phase_scheduler(&installer);
     install_w3d_clock(&installer);
     install_frame_limiter(&installer);
+    install_tactical_overlay(&installer);
 
     /* No live timing globals have been changed yet, so rollback is complete. */
     if (!installer.ok) goto rollback;
