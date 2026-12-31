@@ -16,6 +16,24 @@ static BOOL g_installed;
 #include <string.h>
 static BOOL pause_session, pause_key_down;
 static u8 *pause_owner;
+
+// added:
+static u32 diag_phase_calls = 0;
+static u32 diag_flush_calls = 0;
+static u32 diag_render_calls = 0;
+
+static void diag_report(void) {
+    log_line("=== Tactical Pause Diagnostics ===");
+    log_u32("Phase calls: ", diag_phase_calls);
+    log_u32("Drawable flush decisions: ", diag_flush_calls);
+    log_u32("W3D clock calls: ", diag_render_calls);
+
+    diag_phase_calls = 0;
+    diag_flush_calls = 0;
+    diag_render_calls = 0;
+}
+// done added 1
+
 #include "badge.h"
 void tactical_start(void) {
     pause_owner = NULL;
@@ -41,10 +59,16 @@ static void tactical_input(void) {
     if (!obj) return;
     u8 *flag = obj+g_game->pause_flag_offset;
     if (pause_owner && *flag==1) {
+        log_line("=== WHILE PAUSED ===");
+        diag_report();
+
         *flag=0;
         pause_owner=NULL;
         log_line("Keyboard: tactical pause off");
     } else if (*flag==0 && flag[5]==1) {
+        log_line("=== WHILE RUNNING ===");
+        diag_report();
+
         *flag=1;
         pause_owner=obj;
         log_line("Keyboard: tactical pause on");
@@ -236,11 +260,18 @@ static void THISCALL update_phase_interpolation(void *engine_pointer) {
  * KW 1.02 GameLogic_UpdatePhase, Steam VA 0x005EF10F, drains pending
  * Object-to-Drawable updates once after the final phase in each client slice.
  */
+// modified
 static BOOL STDCALL is_client_slice_end(u32 phase) {
     u32 ratio = g_config->target_fps / LOGIC_FPS;
-    u32 client_slot = (ratio * phase + LOGIC_PHASE_COUNT - 1u) / LOGIC_PHASE_COUNT;
-    /* floor(6 * slot / ratio) is the final phase assigned to that slice. */
+    u32 client_slot = (ratio * phase + LOGIC_PHASE_COUNT - 1u)
+                      / LOGIC_PHASE_COUNT;
     u32 end_phase = (LOGIC_PHASE_COUNT * client_slot) / ratio;
+
+    diag_phase_calls++;
+
+    if (phase == end_phase)
+        diag_flush_calls++;
+
     return phase == end_phase;
 }
 
@@ -251,6 +282,7 @@ static BOOL STDCALL is_client_slice_end(u32 phase) {
  * sequences used by the camera and other W3DView consumers at 60/75 FPS.
  */
 static u32 STDCALL advance_w3d_time(u32 client_frame_delta) {
+    diag_render_calls++;
     const TimingLayout *timing = &g_game->timing;
     volatile u32 *accumulated = (volatile u32 *)game_address(
         g_game, timing->w3d_accumulated_time_ms);
