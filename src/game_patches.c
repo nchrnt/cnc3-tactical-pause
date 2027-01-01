@@ -56,6 +56,22 @@ static void diag_pause_state(const char *reason) {
 
 void tactical_start(void) {
     diag_pause_state("=== SESSION START ===");
+
+    /* Release our tactical pause during session transitions. */
+    if (pause_owner && g_game && g_game->pause_root_rva) {
+        u8 *obj = *(u8 **)game_address(
+            g_game, g_game->pause_root_rva);
+
+        if (obj && obj == pause_owner) {
+            u8 *flag = obj + g_game->pause_flag_offset;
+
+            if (*flag == 1) {
+                *flag = 0;
+                log_line("Session transition: tactical pause released");
+            }
+        }
+    }
+
     pause_owner = NULL;
     pause_key_down = GetAsyncKeyState(g_config ? g_config->pause_key : VK_SPACE) < 0;
     pause_session = TRUE;
