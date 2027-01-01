@@ -4,6 +4,7 @@
 #include "memory_patch.h"
 
 #include <math.h>
+#include <string.h>
 
 /*
  * Hook callbacks cannot carry user data, so they retain the immutable game
@@ -13,28 +14,13 @@
 static const GameLayout *g_game;
 static const Config *g_config;
 static BOOL g_installed;
-#include <string.h>
 static BOOL pause_session, pause_key_down;
 static u8 *pause_owner;
 
-// added:
-static u32 diag_phase_calls = 0;
-static u32 diag_flush_calls = 0;
-static u32 diag_render_calls = 0;
-
-static void diag_report(void) {
-    log_line("=== Tactical Pause Diagnostics ===");
-    log_u32("Phase calls: ", diag_phase_calls);
-    log_u32("Drawable flush decisions: ", diag_flush_calls);
-    log_u32("W3D clock calls: ", diag_render_calls);
-
-    diag_phase_calls = 0;
-    diag_flush_calls = 0;
-    diag_render_calls = 0;
-}
-// done added 1
-
 #include "badge.h"
+
+/* Define TACTICAL_PAUSE_TRACE for input, session and timing diagnostics. */
+#ifdef TACTICAL_PAUSE_TRACE
 static void diag_pause_state(const char *reason) {
     if (!g_game || !g_game->pause_root_rva) return;
 
@@ -53,9 +39,12 @@ static void diag_pause_state(const char *reason) {
     log_u32("  Adjacent state=", flag[5]);
     log_u32("  Owner matches=", obj == pause_owner);
 }
+#endif
 
 void tactical_start(void) {
+#ifdef TACTICAL_PAUSE_TRACE
     diag_pause_state("=== SESSION START ===");
+#endif
 
     /* Release our tactical pause during session transitions. */
     if (pause_owner && g_game && g_game->pause_root_rva) {
@@ -67,7 +56,9 @@ void tactical_start(void) {
 
             if (*flag == 1) {
                 *flag = 0;
+#ifdef TACTICAL_PAUSE_TRACE
                 log_line("Session transition: tactical pause released");
+#endif
             }
         }
     }
@@ -79,6 +70,7 @@ void tactical_start(void) {
 static void tactical_input(void) {
     if (!pause_session || !g_game || !g_config) return;
 
+#ifdef TACTICAL_PAUSE_TRACE
     static int last_flag = -1;
     static int last_state = -1;
     static u8 *last_obj = NULL;
@@ -113,6 +105,7 @@ static void tactical_input(void) {
 
         last_obj = current;
     }
+#endif
     BOOL down = GetAsyncKeyState(g_config ? g_config->pause_key : VK_SPACE) < 0;
     BOOL pressed = down && !pause_key_down;
     pause_key_down = down;
@@ -130,19 +123,17 @@ static void tactical_input(void) {
     if (!obj) return;
     u8 *flag = obj+g_game->pause_flag_offset;
     if (pause_owner && *flag==1) {
-        log_line("=== WHILE PAUSED ===");
-        diag_report();
-
         *flag=0;
         pause_owner=NULL;
+#ifdef TACTICAL_PAUSE_TRACE
         log_line("Keyboard: tactical pause off");
+#endif
     } else if (*flag==0 && flag[5]==1) {
-        log_line("=== WHILE RUNNING ===");
-        diag_report();
-
         *flag=1;
         pause_owner=obj;
+#ifdef TACTICAL_PAUSE_TRACE
         log_line("Keyboard: tactical pause on");
+#endif
     }
 }
 /* Process-lifetime storage used as replacement targets for absolute operands. */
@@ -338,11 +329,6 @@ static BOOL STDCALL is_client_slice_end(u32 phase) {
                       / LOGIC_PHASE_COUNT;
     u32 end_phase = (LOGIC_PHASE_COUNT * client_slot) / ratio;
 
-    diag_phase_calls++;
-
-    if (phase == end_phase)
-        diag_flush_calls++;
-
     return phase == end_phase;
 }
 
@@ -353,20 +339,6 @@ static BOOL STDCALL is_client_slice_end(u32 phase) {
  * sequences used by the camera and other W3DView consumers at 60/75 FPS.
  */
 static u32 STDCALL advance_w3d_time(u32 client_frame_delta) {
-        diag_render_calls++;
-
-    /* Observe pending drawable updates during tactical pause. */
-    if (pause_owner != NULL &&
-        g_game->pe_timestamp == 0x67B6063Au &&
-        g_game->pe_size_of_image == 0x00FE1000u &&
-        (diag_render_calls % 90u) == 0u) {
-
-        u32 pending = load_u32(
-            game_address(g_game, 0x007F6434u));
-
-        log_hex32("Paused drawable queue head=", pending);
-    }
-
     const TimingLayout *timing = &g_game->timing;
     volatile u32 *accumulated = (volatile u32 *)game_address(
         g_game, timing->w3d_accumulated_time_ms);
@@ -690,6 +662,7 @@ static void redirect_frame_read(PatchInstaller *installer, const char *name,
     patch_bytes(installer, name, rva, expected, replacement, size);
 }
 
+#ifdef TACTICAL_PAUSE_TRACE
 static void log_incoming_timing(void) {
     const TimingLayout *timing = &g_game->timing;
     log_u32("Incoming client FPS=",
@@ -703,6 +676,7 @@ static void log_incoming_timing(void) {
     log_hex32("Incoming visual seconds/client-frame bits=",
               load_u32(game_address(g_game, timing->visual_seconds_per_frame)));
 }
+#endif
 
 static void install_continuous_visuals(PatchInstaller *installer) {
     const VisualLayout *visual = &g_game->visual;
@@ -1087,6 +1061,86 @@ static void THISCALL tactical_overlay_draw(void *drawable) {
     original_overlay_draw(drawable);
 }
 
+/* Refresh drawable visibility during tactical pause. */
+
+typedef void (THISCALL *VisibilityFn)(void *, void *);
+
+static VisibilityFn visibility_normal;
+static VisibilityFn visibility_refresh;
+
+static void THISCALL tactical_visibility(
+    void *view, void *camera) {
+
+    if (pause_owner && camera && g_game->pause_root_rva) {
+        u8 *root = *(u8 **)game_address(
+            g_game, g_game->pause_root_rva);
+
+        if (root == pause_owner &&
+            root[g_game->pause_flag_offset] == 1 &&
+            load_u32(game_address(g_game, 0x007F9DBCu)) ==
+            load_u32(game_address(g_game, 0x007F9DC0u)) &&
+            load_u32(game_address(g_game, 0x007EAC00u))) {
+
+            visibility_refresh(view, camera);
+            return;
+        }
+    }
+
+    visibility_normal(view, camera);
+}
+
+static void install_tactical_visibility(
+    PatchInstaller *installer) {
+
+    static const BranchSite site = {
+        0x0046D1C7u,
+        0x0046CF4Du
+    };
+
+    u8 replacement[5] = { 0xE8, 0, 0, 0, 0 };
+
+    if (g_game->pe_timestamp != 0x67B6063Au ||
+        g_game->pe_size_of_image != 0x00FE1000u)
+        return;
+
+    u8 *entry = game_address(g_game, site.target);
+
+    /* Verify the clock comparison and conditional jump. */
+    if (entry[0] != 0xA1 ||
+        entry[5] != 0x2B ||
+        entry[6] != 0x05 ||
+        entry[11] != 0x74 ||
+        entry[12] != 0x1C ||
+        entry[13] != 0xA1 ||
+        load_u32(entry + 1) !=
+            (u32)(uintptr_t)game_address(g_game, 0x007F9DBCu) ||
+        load_u32(entry + 7) !=
+            (u32)(uintptr_t)game_address(g_game, 0x007F9DC0u) ||
+        load_u32(entry + 14) !=
+            (u32)(uintptr_t)game_address(g_game, 0x007EAC00u)) {
+        log_line("Visibility signature mismatch");
+        return;
+    }
+
+    visibility_normal = (VisibilityFn)entry;
+
+    /* Enter immediately after the clock comparison. */
+    visibility_refresh = (VisibilityFn)(entry + 13);
+
+    encode_rel32(
+        &replacement[1],
+        game_address(g_game, site.instruction + 5u),
+        tactical_visibility);
+
+    patch_branch(installer,
+        "tactical pause visibility refresh",
+        &site, 0xE8,
+        replacement, sizeof(replacement));
+
+    if (installer->ok)
+        log_line("Tactical visibility refresh installed");
+}
+
 static void install_tactical_overlay(PatchInstaller *installer) {
     static const BranchSite site = {
         0x00083828u,
@@ -1130,7 +1184,9 @@ BOOL game_patches_install(const GameLayout *game, const Config *config) {
     }
     g_game = game;
     g_config = config;
+#ifdef TACTICAL_PAUSE_TRACE
     log_incoming_timing();
+#endif
 
     g_visual_client_step = 1.0f / (float)config->target_fps;
     g_client_frames_per_millisecond = (float)config->target_fps / 1000.0f;
@@ -1147,6 +1203,7 @@ BOOL game_patches_install(const GameLayout *game, const Config *config) {
     install_w3d_clock(&installer);
     install_frame_limiter(&installer);
     install_tactical_overlay(&installer);
+    install_tactical_visibility(&installer);
 
     /* No live timing globals have been changed yet, so rollback is complete. */
     if (!installer.ok) goto rollback;
