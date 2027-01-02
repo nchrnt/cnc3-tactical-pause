@@ -1044,7 +1044,27 @@ static void install_frame_limiter(PatchInstaller *installer) {
                 interval_expected, interval_patch, sizeof(interval_patch));
 }
 
-/* Experimental tactical pause overlay refresh — TW only. */
+/* Tactical pause rendering. All addresses are relative to the game module. */
+typedef struct PauseRenderLayout {
+    BranchSite overlay;
+    u32 position;
+    BranchSite visibility;
+    u32 current_time, previous_time, client;
+} PauseRenderLayout;
+
+static const PauseRenderLayout tw_render = {
+    { 0x00083828u, 0x000815C4u }, 0x00083684u,
+    { 0x0046D1C7u, 0x0046CF4Du },
+    0x007F9DBCu, 0x007F9DC0u, 0x007EAC00u
+};
+
+static const PauseRenderLayout kw_render = {
+    { 0x000C95D4u, 0x000C725Du }, 0x000C9430u,
+    { 0x004227C5u, 0x0042254Bu },
+    0x007DCF3Cu, 0x007DCF40u, 0x007F45C8u
+};
+
+static const PauseRenderLayout *pause_render;
 
 typedef u8 (THISCALL *OverlayPositionFn)(void *drawable);
 typedef void (THISCALL *OverlayDrawFn)(void *drawable);
@@ -1077,9 +1097,9 @@ static void THISCALL tactical_visibility(
 
         if (root == pause_owner &&
             root[g_game->pause_flag_offset] == 1 &&
-            load_u32(game_address(g_game, 0x007F9DBCu)) ==
-            load_u32(game_address(g_game, 0x007F9DC0u)) &&
-            load_u32(game_address(g_game, 0x007EAC00u))) {
+            load_u32(game_address(g_game, pause_render->current_time)) ==
+            load_u32(game_address(g_game, pause_render->previous_time)) &&
+            load_u32(game_address(g_game, pause_render->client))) {
 
             visibility_refresh(view, camera);
             return;
@@ -1092,18 +1112,12 @@ static void THISCALL tactical_visibility(
 static void install_tactical_visibility(
     PatchInstaller *installer) {
 
-    static const BranchSite site = {
-        0x0046D1C7u,
-        0x0046CF4Du
-    };
-
+    const BranchSite *site = &pause_render->visibility;
     u8 replacement[5] = { 0xE8, 0, 0, 0, 0 };
 
-    if (g_game->pe_timestamp != 0x67B6063Au ||
-        g_game->pe_size_of_image != 0x00FE1000u)
-        return;
+    if (!installer->ok) return;
 
-    u8 *entry = game_address(g_game, site.target);
+    u8 *entry = game_address(g_game, site->target);
 
     /* Verify the clock comparison and conditional jump. */
     if (entry[0] != 0xA1 ||
@@ -1113,11 +1127,11 @@ static void install_tactical_visibility(
         entry[12] != 0x1C ||
         entry[13] != 0xA1 ||
         load_u32(entry + 1) !=
-            (u32)(uintptr_t)game_address(g_game, 0x007F9DBCu) ||
+            (u32)(uintptr_t)game_address(g_game, pause_render->current_time) ||
         load_u32(entry + 7) !=
-            (u32)(uintptr_t)game_address(g_game, 0x007F9DC0u) ||
+            (u32)(uintptr_t)game_address(g_game, pause_render->previous_time) ||
         load_u32(entry + 14) !=
-            (u32)(uintptr_t)game_address(g_game, 0x007EAC00u)) {
+            (u32)(uintptr_t)game_address(g_game, pause_render->client)) {
         log_line("Visibility signature mismatch");
         return;
     }
@@ -1129,12 +1143,12 @@ static void install_tactical_visibility(
 
     encode_rel32(
         &replacement[1],
-        game_address(g_game, site.instruction + 5u),
+        game_address(g_game, site->instruction + 5u),
         tactical_visibility);
 
     patch_branch(installer,
         "tactical pause visibility refresh",
-        &site, 0xE8,
+        site, 0xE8,
         replacement, sizeof(replacement));
 
     if (installer->ok)
@@ -1142,35 +1156,58 @@ static void install_tactical_visibility(
 }
 
 static void install_tactical_overlay(PatchInstaller *installer) {
-    static const BranchSite site = {
-        0x00083828u,
-        0x000815C4u
-    };
-
+    const BranchSite *site = &pause_render->overlay;
     u8 replacement[5] = { 0xE8, 0, 0, 0, 0 };
 
-    if (g_game->pe_timestamp != 0x67B6063Au ||
-        g_game->pe_size_of_image != 0x00FE1000u)
-        return;
+    if (!installer->ok) return;
 
     original_overlay_position = (OverlayPositionFn)
-        game_address(g_game, 0x00083684u);
+        game_address(g_game, pause_render->position);
 
     original_overlay_draw = (OverlayDrawFn)
-        game_address(g_game, site.target);
+        game_address(g_game, site->target);
 
     encode_rel32(
         &replacement[1],
-        game_address(g_game, site.instruction + 5u),
+        game_address(g_game, site->instruction + 5u),
         tactical_overlay_draw);
 
     patch_branch(installer,
         "tactical pause overlay refresh",
-        &site, 0xE8,
+        site, 0xE8,
         replacement, sizeof(replacement));
 
     if (installer->ok)
         log_line("Tactical overlay refresh installed");
+}
+
+static void install_pause_rendering(PatchInstaller *installer) {
+    if (!installer->ok) return;
+
+    if (g_game->pe_timestamp == 0x67B6063Au &&
+        g_game->pe_size_of_image == 0x00FE1000u) {
+        pause_render = &tw_render;
+    } else if (g_game->pe_timestamp == 0x67B64C7Cu &&
+               g_game->pe_size_of_image == 0x01772000u &&
+               g_game->pause_root_rva && g_game->pause_flag_offset) {
+        /* The position helper writes the cached coordinates read by pass 0. */
+        static const u8 position[] = {
+            0x55,0x8B,0xEC,0x83,0xEC,0x2C,0x56,0x8B,0xF1,0x8B,0x86,0x40,0x01,0,0
+        };
+        static const u8 draw[] = {
+            0x55,0x8B,0xEC,0x83,0xEC,0x0C,0x53,0x56,0x8B,0xF1,0x8B,0x86,0x98,0x04,0,0
+        };
+        if (memcmp(game_address(g_game, kw_render.position), position, sizeof(position)) ||
+            memcmp(game_address(g_game, kw_render.overlay.target), draw, sizeof(draw))) {
+            log_line("KW overlay signature mismatch; skipping pause rendering fixes");
+            return;
+        }
+        pause_render = &kw_render;
+    } else {
+        return;
+    }
+    install_tactical_overlay(installer);
+    install_tactical_visibility(installer);
 }
 
 BOOL game_patches_install(const GameLayout *game, const Config *config) {
@@ -1202,8 +1239,7 @@ BOOL game_patches_install(const GameLayout *game, const Config *config) {
     install_phase_scheduler(&installer);
     install_w3d_clock(&installer);
     install_frame_limiter(&installer);
-    install_tactical_overlay(&installer);
-    install_tactical_visibility(&installer);
+    install_pause_rendering(&installer);
 
     /* No live timing globals have been changed yet, so rollback is complete. */
     if (!installer.ok) goto rollback;
