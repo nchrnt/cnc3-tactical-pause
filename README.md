@@ -1,6 +1,6 @@
 # C&C 3 Tactical Pause — Tiberium Wars & Kane's Wrath
 
-**Unofficial patch by nchrnt for [rocket-115’s C&C 3 Tactical Pause](https://github.com/rocket-115/cnc3-tactical-pause).**
+**Unofficial patch by nchrnt for v0.3.0 of [rocket-115’s C&C 3 Tactical Pause](https://github.com/rocket-115/cnc3-tactical-pause).**
 
 [Download the Windows ZIP from Releases](https://github.com/nchrnt/cnc3-tactical-pause/releases) · Steam on Windows · Offline single-player only
 
