@@ -19,33 +19,7 @@ static u8 *pause_owner;
 
 #include "badge.h"
 
-/* Define TACTICAL_PAUSE_TRACE for input, session and timing diagnostics. */
-#ifdef TACTICAL_PAUSE_TRACE
-static void diag_pause_state(const char *reason) {
-    if (!g_game || !g_game->pause_root_rva) return;
-
-    u8 *obj = *(u8 **)game_address(
-        g_game, g_game->pause_root_rva);
-
-    log_line(reason);
-    log_hex32("  Current object=", (u32)(uintptr_t)obj);
-    log_hex32("  Pause owner=", (u32)(uintptr_t)pause_owner);
-
-    if (!obj) return;
-
-    u8 *flag = obj + g_game->pause_flag_offset;
-
-    log_u32("  Engine pause flag=", *flag);
-    log_u32("  Adjacent state=", flag[5]);
-    log_u32("  Owner matches=", obj == pause_owner);
-}
-#endif
-
 void tactical_start(void) {
-#ifdef TACTICAL_PAUSE_TRACE
-    diag_pause_state("=== SESSION START ===");
-#endif
-
     /* Release our tactical pause during session transitions. */
     if (pause_owner && g_game && g_game->pause_root_rva) {
         u8 *obj = *(u8 **)game_address(
@@ -56,9 +30,6 @@ void tactical_start(void) {
 
             if (*flag == 1) {
                 *flag = 0;
-#ifdef TACTICAL_PAUSE_TRACE
-                log_line("Session transition: tactical pause released");
-#endif
             }
         }
     }
@@ -70,42 +41,6 @@ void tactical_start(void) {
 static void tactical_input(void) {
     if (!pause_session || !g_game || !g_config) return;
 
-#ifdef TACTICAL_PAUSE_TRACE
-    static int last_flag = -1;
-    static int last_state = -1;
-    static u8 *last_obj = NULL;
-    static BOOL last_escape = FALSE;
-
-    BOOL escape = GetAsyncKeyState(VK_ESCAPE) < 0;
-
-    if (escape && !last_escape)
-        diag_pause_state("=== ESC PRESSED ===");
-
-    last_escape = escape;
-
-    if (g_game->pause_root_rva) {
-        u8 *current = *(u8 **)game_address(
-            g_game, g_game->pause_root_rva);
-
-        if (current) {
-            u8 *state = current + g_game->pause_flag_offset;
-
-            if (current != last_obj ||
-                state[0] != last_flag ||
-                state[5] != last_state) {
-
-                diag_pause_state("=== PAUSE STATE CHANGED ===");
-
-                last_flag = state[0];
-                last_state = state[5];
-            }
-        } else if (last_obj) {
-            log_line("=== PAUSE OBJECT CLEARED ===");
-        }
-
-        last_obj = current;
-    }
-#endif
     BOOL down = GetAsyncKeyState(g_config ? g_config->pause_key : VK_SPACE) < 0;
     BOOL pressed = down && !pause_key_down;
     pause_key_down = down;
@@ -125,15 +60,11 @@ static void tactical_input(void) {
     if (pause_owner && *flag==1) {
         *flag=0;
         pause_owner=NULL;
-#ifdef TACTICAL_PAUSE_TRACE
         log_line("Keyboard: tactical pause off");
-#endif
     } else if (*flag==0 && flag[5]==1) {
         *flag=1;
         pause_owner=obj;
-#ifdef TACTICAL_PAUSE_TRACE
         log_line("Keyboard: tactical pause on");
-#endif
     }
 }
 /* Process-lifetime storage used as replacement targets for absolute operands. */
@@ -662,7 +593,6 @@ static void redirect_frame_read(PatchInstaller *installer, const char *name,
     patch_bytes(installer, name, rva, expected, replacement, size);
 }
 
-#ifdef TACTICAL_PAUSE_TRACE
 static void log_incoming_timing(void) {
     const TimingLayout *timing = &g_game->timing;
     log_u32("Incoming client FPS=",
@@ -676,7 +606,6 @@ static void log_incoming_timing(void) {
     log_hex32("Incoming visual seconds/client-frame bits=",
               load_u32(game_address(g_game, timing->visual_seconds_per_frame)));
 }
-#endif
 
 static void install_continuous_visuals(PatchInstaller *installer) {
     const VisualLayout *visual = &g_game->visual;
@@ -1132,7 +1061,6 @@ static void install_tactical_visibility(
             (u32)(uintptr_t)game_address(g_game, pause_render->previous_time) ||
         load_u32(entry + 14) !=
             (u32)(uintptr_t)game_address(g_game, pause_render->client)) {
-        log_line("Visibility signature mismatch");
         return;
     }
 
@@ -1150,9 +1078,6 @@ static void install_tactical_visibility(
         "tactical pause visibility refresh",
         site, 0xE8,
         replacement, sizeof(replacement));
-
-    if (installer->ok)
-        log_line("Tactical visibility refresh installed");
 }
 
 static void install_tactical_overlay(PatchInstaller *installer) {
@@ -1176,9 +1101,6 @@ static void install_tactical_overlay(PatchInstaller *installer) {
         "tactical pause overlay refresh",
         site, 0xE8,
         replacement, sizeof(replacement));
-
-    if (installer->ok)
-        log_line("Tactical overlay refresh installed");
 }
 
 static void install_pause_rendering(PatchInstaller *installer) {
@@ -1199,7 +1121,6 @@ static void install_pause_rendering(PatchInstaller *installer) {
         };
         if (memcmp(game_address(g_game, kw_render.position), position, sizeof(position)) ||
             memcmp(game_address(g_game, kw_render.overlay.target), draw, sizeof(draw))) {
-            log_line("KW overlay signature mismatch; skipping pause rendering fixes");
             return;
         }
         pause_render = &kw_render;
@@ -1221,9 +1142,7 @@ BOOL game_patches_install(const GameLayout *game, const Config *config) {
     }
     g_game = game;
     g_config = config;
-#ifdef TACTICAL_PAUSE_TRACE
     log_incoming_timing();
-#endif
 
     g_visual_client_step = 1.0f / (float)config->target_fps;
     g_client_frames_per_millisecond = (float)config->target_fps / 1000.0f;
